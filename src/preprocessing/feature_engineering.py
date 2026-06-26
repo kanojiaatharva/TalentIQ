@@ -71,6 +71,23 @@ Feature groups
 
 from __future__ import annotations
 
+# ---------------------------------------------------------------------------
+# Path bootstrap
+# Ensures the project root (TalentIQ/) is on sys.path before any `src.*`
+# import fires.  This makes the file runnable in three ways without change:
+#   python src/preprocessing/feature_engineering.py  ← direct execution
+#   python -m src.preprocessing.feature_engineering  ← module invocation
+#   from src.preprocessing.feature_engineering import …  ← normal import
+# Uses private names to avoid polluting the module's public namespace.
+# ---------------------------------------------------------------------------
+import sys as _sys
+from pathlib import Path as _Path
+
+_PROJECT_ROOT = _Path(__file__).resolve().parents[2]
+if str(_PROJECT_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_PROJECT_ROOT))
+
+
 import math
 import time
 from collections import Counter
@@ -1281,4 +1298,125 @@ def _promotion_proxy_score(career_history: List[CareerHistory]) -> float:
     promotions = _count_promotions(career_history)
     transitions = len(career_history) - 1
     return round(promotions / transitions, 4) if transitions > 0 else 0.0
+
+
+# ---------------------------------------------------------------------------
+# Self-test entry point
+# Run directly:  python src/preprocessing/feature_engineering.py
+#                python -m src.preprocessing.feature_engineering
+# ---------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    from src.core.models import Candidate
+
+    _RAW = {
+        "candidate_id": "CAND_SELFTEST_001",
+        "profile": {
+            "anonymized_name": "Demo Candidate",
+            "headline": "Senior ML Engineer",
+            "summary": "8 years of ML engineering across LLMs and MLOps.",
+            "location": "Bengaluru",
+            "country": "India",
+            "years_of_experience": 8.0,
+            "current_title": "Senior ML Engineer",
+            "current_company": "TalentIQ Demo",
+            "current_company_size": "1001-5000",
+            "current_industry": "Technology",
+        },
+        "career_history": [
+            {
+                "company": "TalentIQ Demo", "title": "Senior ML Engineer",
+                "industry": "Technology", "company_size": "1001-5000",
+                "start_date": "2020-01-01", "end_date": None,
+                "duration_months": 60, "is_current": True,
+                "description": "LLM fine-tuning, PyTorch, MLflow, RAG",
+            },
+            {
+                "company": "StartupAI", "title": "ML Engineer",
+                "industry": "Fintech", "company_size": "51-200",
+                "start_date": "2017-06-01", "end_date": "2019-12-31",
+                "duration_months": 30, "is_current": False,
+                "description": "NLP classifiers, data pipelines",
+            },
+        ],
+        "skills": [
+            {"name": "PyTorch", "proficiency": "expert", "endorsements": 45, "duration_months": 36},
+            {"name": "Machine Learning", "proficiency": "expert", "endorsements": 60, "duration_months": 60},
+            {"name": "Python", "proficiency": "advanced", "endorsements": 80, "duration_months": 96},
+            {"name": "AWS", "proficiency": "intermediate", "endorsements": 10, "duration_months": 24},
+            {"name": "Docker", "proficiency": "intermediate", "endorsements": 8, "duration_months": 18},
+            {"name": "React", "proficiency": "beginner", "endorsements": 2, "duration_months": 6},
+        ],
+        "education": [
+            {
+                "institution": "IIT Bombay", "degree": "M.Tech",
+                "field_of_study": "Computer Science", "start_year": 2013,
+                "end_year": 2015, "grade": "9.0 CGPA", "tier": "tier_1",
+            }
+        ],
+        "certifications": [
+            {"name": "AWS Machine Learning Specialty", "issuer": "Amazon", "year": 2022},
+        ],
+        "languages": [{"language": "English", "proficiency": "professional"}],
+        "redrob_signals": {
+            "profile_completeness_score": 92.0,
+            "signup_date": "2020-01-15",
+            "last_active_date": "2026-06-24",
+            "open_to_work_flag": True,
+            "profile_views_received_30d": 85,
+            "applications_submitted_30d": 3,
+            "recruiter_response_rate": 0.85,
+            "avg_response_time_hours": 4.0,
+            "skill_assessment_scores": {"PyTorch": 88.0, "Machine Learning": 92.0},
+            "connection_count": 450,
+            "endorsements_received": 210,
+            "notice_period_days": 30,
+            "expected_salary_range_inr_lpa": {"min": 40, "max": 55},
+            "preferred_work_mode": "hybrid",
+            "willing_to_relocate": True,
+            "github_activity_score": 76.0,
+            "search_appearance_30d": 320,
+            "saved_by_recruiters_30d": 12,
+            "interview_completion_rate": 0.95,
+            "offer_acceptance_rate": 0.80,
+            "verified_email": True,
+            "verified_phone": True,
+            "linkedin_connected": True,
+        },
+        "social_links": {
+            "github": "https://github.com/demo",
+            "linkedin": "https://linkedin.com/in/demo",
+            "portfolio": None,
+            "kaggle": "https://kaggle.com/demo",
+            "leetcode": "https://leetcode.com/demo",
+        },
+        "projects": [],
+    }
+
+    _cand = Candidate.from_dict(_RAW)
+    _eng  = FeatureEngineer()
+    _feat = _eng.extract(_cand)
+
+    print("=" * 60)
+    print("  TalentIQ \u2014 FeatureEngineer Self-Test")
+    print("=" * 60)
+    print(f"  Candidate ID     : {_feat['candidate_id']}")
+    print(f"  Features total   : {len(_feat)}")
+    print()
+    _groups = {g: [] for g in FeatureGroup}
+    for _k, _v in _feat.items():
+        if _k == "candidate_id":
+            continue
+        _grp = FEATURE_REGISTRY.get(_k)
+        if _grp:
+            _groups[_grp].append((_k, _v))
+
+    for _grp, _items in _groups.items():
+        print(f"  [{_grp.value.upper()}]")
+        for _k, _v in sorted(_items):
+            print(f"    {_k:<35s}: {_v}")
+        print()
+
+    print(f"  Statistics: {_eng.stats}")
+    print("=" * 60)
 
