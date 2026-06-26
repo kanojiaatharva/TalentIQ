@@ -24,6 +24,14 @@ dependencies = [
     "tqdm>=4.64.0"
 ]
 
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*", "configs*"]
+
+[tool.pyrefly]
+project-root = "."
+search-path = ["."]
+
 [tool.black]
 line-length = 88
 target-version = ['py38']
